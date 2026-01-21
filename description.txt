@@ -1,0 +1,162 @@
+# Travel Memory Map — MVP spec & roadmap
+
+## 1) One‑line vision
+
+A warm, gamey **digital library of real places you've visited**: a map that gradually reveals itself as you and your family travel, storing photos, ages, notes and offering tools to recreate memories.
+
+---
+
+## 2) Goals for the first release (MVP)
+
+* Let parents create family/child profiles and pin visits (location + photos + date/age).
+* Map with a “fog of discovery”: visited locations fully revealed; unvisited areas desaturated.
+* Timeline view showing visits by date and child age.
+* Photo storage with EXIF capture, optional auto clustering into visits.
+* Export and privacy: JSON export and parental privacy defaults (accounts private).
+
+---
+
+## 3) Core user stories
+
+* **Parent**: "As a parent I can create a newborn profile and add a visit so the child's map grows over time."
+* **User**: "As a user I can drop a pin with photos and notes and see it appear in the timeline."
+* **User**: "As a user I can view a 'fogged' map where only visited tiles/cities are fully visible."
+* **User**: "As a user I can request an export of all visits and photos as JSON/GPX."
+* **User**: "As a user I can click a past photo and open a recreate view showing the exact GPS point and camera orientation hints."
+
+---
+
+## 4) Data model (relational / PostGIS-ready)
+
+* **users**: id, email, password_hash, name, created_at
+* **families**: id, owner_user_id, name, privacy_default
+* **profiles** (a.k.a. child profiles): id, family_id, name, birth_date, avatar
+* **visits**: id, profile_id, user_id (who added), lat, lon, place_name, start_date, end_date, notes, created_at
+* **photos**: id, visit_id, storage_url, exif_json (camera heading, focal, timestamp), thumbnail_url
+* **badges**: id, profile_id, badge_type, awarded_at
+
+Notes: use Postgres + PostGIS for lat/lon spatial queries and tile unlock calculations.
+
+---
+
+## 5) Example API endpoints (REST)
+
+* `POST /api/register` — create account
+* `POST /api/families` — create family
+* `POST /api/profiles` — create child profile (birth_date optional)
+* `POST /api/visits` — add visit (lat, lon, date, photos)
+* `GET /api/profiles/{id}/map?zoom=10&bbox=...` — returns tile/visit visibility and visited pins
+* `GET /api/visits/{id}` — visit details + photos
+* `GET /api/export/{profile_id}` — export JSON/GPX
+
+Auth: JWT access tokens.
+
+---
+
+## 6) Map & UI design (textual wireframes)
+
+**Main screens**
+
+1. **Home / Family dashboard** — small map preview, latest visits, "Add visit" CTA, create profile.
+2. **Profile map** — large interactive map (Mapbox). Fog mechanic: world rendered desaturated; visited tiles/pins are full color. Pins clustered at zoomed-out.
+3. **Visit detail modal** — photos carousel, date & child age, notes, "Recreate this" button.
+4. **Recreate view** — shows the original photo overlay, a target marker on the live camera map, suggested heading and distance, and a small checklist (time of day, season hint).
+5. **Timeline** — chronological vertical list grouped by year and by child age (0–1, 1–2, ...).
+
+**Fog mechanic options**
+
+* *Tile-based*: precompute a set of tiled polygons (e.g., Mapbox vector tiles). A tile becomes revealed when any visit exists inside it. Good performance.
+* *Radius-based*: each visit reveals a circular radius (e.g., 5km) around the visit location.
+* *Place-based*: reveal by named place (city or POI). Use reverse geocoding to tie visits to a place id.
+
+Recommendation for MVP: combine **tile-based** (fast) with small radius expansion on each new visit for nicer UX.
+
+---
+
+## 7) Privacy & safety defaults
+
+* Children’s profiles: **private by default**. No public search indexing.
+* Photo sharing off by default. Parents choose explicit share links (time-limited).
+* Location obfuscation option: store exact coords but allow display to be rounded (city-level) when sharing.
+* Allow parents to download and permanently delete data easily (data portability + right to be forgotten).
+
+---
+
+## 8) Tech stack (suggested)
+
+* Frontend web: React + TypeScript, Mapbox GL JS (or Leaflet + MapTiler tiles)
+* Mobile (later): React Native or PWA
+* Backend: Node.js + Express or Django REST Framework
+* DB: PostgreSQL + PostGIS
+* File store: AWS S3 (or equivalents)
+* Authentication: JWT + refresh tokens; optional 2FA for parents
+* Hosting: Vercel (frontend) + Render / DigitalOcean / AWS (backend)
+* Optional ML: small Python service for clustering photos and generating recreation overlays
+
+---
+
+## 9) MVP roadmap (8–12 weeks plan)
+
+**Week 0–1**: Spec finalization, wireframes, repo setup
+**Week 2–4**: Backend models, auth, basic API, DB (users, profiles, visits), S3 upload pipeline
+**Week 3–6**: Frontend core: dashboard, add-visit flow, profile map with fog mechanic (tile-based), visit modal
+**Week 6–8**: Photos carousel, EXIF read, timeline view, export JSON
+**Week 8–10**: Privacy features, parental controls, QA, early beta with friends/family
+**Week 10–12**: Polish recreate feature (camera heading hints), badges, deploy
+
+---
+
+## 10) Rough cost estimate (first year, assuming small team)
+
+* Infrastructure (DB, storage, hosting): $50–200 / month at small scale (S3 + managed Postgres + basic hosting)
+* Domain + certs: $20–100/year
+* Misc (Mapbox tiles paid tier once traffic grows): $0–100/month till you have scale
+* Time cost: a single full-stack dev could get MVP working in 8–12 weeks; freelance/dev agency costs vary widely.
+
+---
+
+## 11) Quick UX edge ideas (to make it lovable)
+
+* "Then & Now" slider that overlays original photo on top of live camera/composed photo outline to help recreate.
+* Birthday montage: auto-generate a map slideshow of places visited by age each year.
+* Soft social: invite-only family albums and "guest pinning" from relatives.
+* Lightweight gamification: badges and "stamps" (printable) for milestones.
+
+---
+
+## 12) Next concrete deliverables I can make for you right now
+
+* Full MVP technical spec with sequence diagrams and SQL schema.
+* Starter repo scaffold (Express + Postgres + simple React app) with authentication and `POST /api/visits` implemented.
+* Pixel mockups for the Profile Map and Visit modal.
+
+Tell me which of the three you want and I will create it instantly.
+
+
+globe-trotter/
+│
+├── backend/
+│   ├── src/
+│   │   ├── routes/
+│   │   ├── middleware/
+│   │   ├── controllers/
+│   │   └── supabase.js
+│   │   └── app.js
+│   ├── .env
+│   └── package.json
+│
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   └── supabaseClient.js
+│   ├── public/
+│   ├── .env
+│   └── package.json
+│
+├── supabase/
+│   ├── schema.sql
+│   └── policies.sql
+│
+├── .gitignore
+└── README.md
