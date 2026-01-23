@@ -9,32 +9,44 @@ export default function VisitPhotos({ visitId }) {
     async function fetchPhotos() {
       setLoading(true);
 
-      // 1️⃣ Fetch photo records for this visit
-      const { data, error } = await supabase
-        .from("photos")
-        .select("file_path")
-        .eq("visit_id", visitId);
+      // 1️⃣ Get visit (to know original_visit_id)
+      const { data: visit, error: visitError } = await supabase
+        .from("visits")
+        .select("id, original_visit_id")
+        .eq("id", visitId)
+        .single();
 
-      if (error) {
-        console.error("Photo DB error:", error.message);
+      if (visitError || !visit) {
         setLoading(false);
         return;
       }
 
-      // 2️⃣ Create signed URLs (photo variable is scoped correctly here)
+      const visitIdsToCheck = [
+        visit.id,
+        visit.original_visit_id,
+      ].filter(Boolean);
+
+      // 2️⃣ Fetch photos for either id
+      const { data: photoRows, error } = await supabase
+        .from("photos")
+        .select("id, file_path")
+        .in("visit_id", visitIdsToCheck);
+
+      if (error) {
+        console.error("Photo fetch error:", error.message);
+        setLoading(false);
+        return;
+      }
+
+      // 3️⃣ Signed URLs
       const signedUrls = await Promise.all(
-        data.map(async (photo) => {
-          const { data: signed, error: signError } =
+        (photoRows || []).map(async (photo) => {
+          const { data: signed } =
             await supabase.storage
               .from("photos")
               .createSignedUrl(photo.file_path, 60 * 60);
 
-          if (signError) {
-            console.error("Signed URL error:", signError.message);
-            return null;
-          }
-
-          return signed.signedUrl;
+          return signed?.signedUrl ?? null;
         })
       );
 

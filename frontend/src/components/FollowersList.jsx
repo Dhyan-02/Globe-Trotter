@@ -57,21 +57,21 @@ export default function FollowersList() {
   }
 
   async function fetchFollowing(profileId) {
-    const { data } = await supabase
-      .from("followers")
-      .select(`
-  id,
-  is_close_friend,
-  profiles!followers_follower_profile_id_fkey (
-    username
-  )
-`)
+  const { data } = await supabase
+    .from("followers")
+    .select(`
+      id,
+      is_close_friend,
+      profiles!followers_following_profile_id_fkey (
+        username
+      )
+    `)
+    .eq("follower_profile_id", profileId)
+    .eq("status", "accepted");
 
-      .eq("follower_profile_id", profileId)
-      .eq("status", "accepted");
+  setFollowing(data || []);
+}
 
-    setFollowing(data || []);
-  }
 
   async function removeFollower(id) {
     await supabase.from("followers").delete().eq("id", id);

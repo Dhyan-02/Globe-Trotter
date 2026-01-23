@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../supabaseClient";
 
-// Haversine formula (distance between 2 points on Earth)
+// Haversine formula
 function haversine(lat1, lon1, lat2, lon2) {
-  const R = 6371; // km
+  const R = 6371;
   const toRad = (v) => (v * Math.PI) / 180;
 
   const dLat = toRad(lat2 - lat1);
@@ -18,39 +18,54 @@ function haversine(lat1, lon1, lat2, lon2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-export default function StatsPanel() {
+export default function StatsPanel({ profileId }) {
   const [visits, setVisits] = useState([]);
   const [distance, setDistance] = useState(0);
 
   useEffect(() => {
     async function fetchVisits() {
-      const { data, error } = await supabase
+      let query = supabase
         .from("visits")
-        .select("latitude, longitude, country_code")
+        .select(`
+          latitude,
+          longitude,
+          country_code,
+          trips!inner(profile_id)
+        `)
         .order("visit_date", { ascending: true });
 
-      if (!error && data) {
-        setVisits(data);
-
-        // calculate distance
-        let total = 0;
-        for (let i = 1; i < data.length; i++) {
-          total += haversine(
-            data[i - 1].latitude,
-            data[i - 1].longitude,
-            data[i].latitude,
-            data[i].longitude
-          );
-        }
-        setDistance(Math.round(total));
+      // 🔒 If viewing someone else, scope it
+      if (profileId) {
+        query = query.eq("trips.profile_id", profileId);
       }
+
+      const { data, error } = await query;
+
+      if (error) {
+        console.error("Stats fetch error:", error);
+        return;
+      }
+
+      setVisits(data || []);
+
+      let total = 0;
+      for (let i = 1; i < data.length; i++) {
+        total += haversine(
+          data[i - 1].latitude,
+          data[i - 1].longitude,
+          data[i].latitude,
+          data[i].longitude
+        );
+      }
+
+      setDistance(Math.round(total));
     }
 
     fetchVisits();
-  }, []);
+  }, [profileId]);
 
   const countries = new Set(
-    visits.map(v => v.country_code).filter(Boolean)
+    visits.map((v) => v.country_code).filter(Boolean)
   );
 
   return (

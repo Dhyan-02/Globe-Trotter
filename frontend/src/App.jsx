@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabaseClient";
+
 import Auth from "./pages/Auth";
 import CreateProfile from "./pages/CreateProfile";
 import CreateTrip from "./pages/CreateTrip";
@@ -12,102 +13,124 @@ import SearchUsers from "./components/SearchUsers";
 import FollowRequests from "./components/FollowRequests";
 import FollowersList from "./components/FollowersList";
 import ProfileHeader from "./components/ProfileHeader";
+import ManageProfile from "./pages/ManageProfile";
 
 function App() {
   const [session, setSession] = useState(null);
   const [hasProfile, setHasProfile] = useState(false);
-  const [hasTrip, setHasTrip] = useState(false);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState("map");
   const [showIntro, setShowIntro] = useState(true);
 
+  // 🔑 PROFILE CONTEXT (IMPORTANT)
+  const [myProfileId, setMyProfileId] = useState(null);
   const [viewingProfileId, setViewingProfileId] = useState(null);
   const [viewingTripId, setViewingTripId] = useState(null);
 
-  
+  /* ---------------- AUTH ---------------- */
 
   useEffect(() => {
-  supabase.auth.getSession().then(({ data }) => {
-    setSession(data.session);
-  });
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+    });
 
-  const {
-    data: { subscription },
-  } = supabase.auth.onAuthStateChange((_event, session) => {
-    setSession(session);
-  });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+    });
 
-  return () => subscription.unsubscribe();
-}, []);
+    return () => subscription.unsubscribe();
+  }, []);
 
-useEffect(() => {
-  if (!session) return;
+  /* ---------------- PROFILE LOAD ---------------- */
 
-  async function checkProfile() {
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("id")
-      .eq("user_id", session.user.id)
-      .single();
+  useEffect(() => {
+    if (!session) return;
 
-    if (error && error.code !== "PGRST116") {
-      console.error(error);
+    async function loadProfile() {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("user_id", session.user.id)
+        .single();
+
+      if (error) {
+        console.error(error);
+        setLoading(false);
+        return;
+      }
+
+      setHasProfile(true);
+      setMyProfileId(data.id);
+
+      // 🔑 HOME VIEW IS ALWAYS YOUR PROFILE
+      setViewingProfileId(data.id);
+
+      setLoading(false);
     }
 
-    setHasProfile(!!data);
-    setLoading(false);
-  }
+    loadProfile();
+  }, [session]);
 
-  checkProfile();
-}, [session]);
-
+  /* ---------------- GUARDS ---------------- */
 
   if (!session) return <Auth />;
   if (loading) return <p style={{ padding: "2rem" }}>Loading...</p>;
   if (!hasProfile)
     return <CreateProfile onProfileCreated={() => setHasProfile(true)} />;
 
+  /* ---------------- UI ---------------- */
+
   return (
     <div className={`app-shell ${showIntro ? "zoomed-out" : "zoomed-in"}`}>
-      {/* 🌫️ Cloud Reveal Overlay */}
-      {showIntro && (
-        <CloudReveal onFinish={() => setShowIntro(false)} />
-      )}
+      {showIntro && <CloudReveal onFinish={() => setShowIntro(false)} />}
 
       {!showIntro && (
         <div className="app-layout">
-          {/* Header */}
+          {/* HEADER */}
           <header className="app-header">
             <h1>🌍 Globe Trotter</h1>
 
             <div className="nav-actions">
-              {/* "map" | "add" | "create-trip"*/}
-              <button onClick={() => setView("map")}>🗺️ Map View</button>
+              <button
+                onClick={() => {
+                  setViewingProfileId(myProfileId);
+                  setViewingTripId(null);
+                  setView("map");
+                }}
+              >
+                🗺️ Map View
+              </button>
+
               <button onClick={() => setView("add")}>➕ Add Place</button>
               <button onClick={() => setView("create-trip")}>➕ Add Trip</button>
               <button onClick={() => setView("search")}>🔍 Search People</button>
               <button onClick={() => setView("requests")}>👥 Requests</button>
               <button onClick={() => setView("followers")}>👥 Connections</button>
+              <button onClick={() => setView("manage")}>⚙️ Manage Profile</button>
 
             </div>
           </header>
 
+          {/* MAP VIEW */}
           {view === "map" && (
             <>
-              {viewingProfileId && (
+              {viewingProfileId !== myProfileId && (
                 <ProfileHeader
                   profileId={viewingProfileId}
                   onBack={() => {
-                    setViewingProfileId(null);
+                    setViewingProfileId(myProfileId);
                     setViewingTripId(null);
                   }}
                 />
               )}
+
               <section className="map-section">
                 <MapView profileId={viewingProfileId} />
               </section>
 
-              <StatsPanel />
+              <StatsPanel profileId={viewingProfileId} />
 
               <section className="timeline-section">
                 <TripTimeline
@@ -118,24 +141,21 @@ useEffect(() => {
             </>
           )}
 
-
+          {/* ADD VISIT */}
           {view === "add" && (
             <section className="form-section">
               <AddVisit />
             </section>
           )}
 
+          {/* CREATE TRIP */}
           {view === "create-trip" && (
             <section className="form-section">
-              <CreateTrip
-                onTripCreated={() => {
-                  setHasTrip(true);
-                  setView("map");
-                }}
-              />
+              <CreateTrip onTripCreated={() => setView("map")} />
             </section>
           )}
 
+          {/* SEARCH */}
           {view === "search" && (
             <section className="form-section">
               <SearchUsers
@@ -148,15 +168,26 @@ useEffect(() => {
             </section>
           )}
 
+          {/* REQUESTS */}
           {view === "requests" && (
             <section className="form-section">
               <FollowRequests />
             </section>
           )}
 
+          {/* FOLLOWERS */}
           {view === "followers" && (
             <section className="form-section">
               <FollowersList />
+            </section>
+          )}
+
+          {view === "manage" && (
+            <section className="form-section">
+              <ManageProfile
+                myProfileId={myProfileId}
+                onExit={() => setView("map")}
+              />
             </section>
           )}
 
