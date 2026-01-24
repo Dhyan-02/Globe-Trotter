@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../supabaseClient";
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+import { Input } from "./ui/input";
+import { Button } from "./ui/button";
+import { Search, UserPlus, Check, MapPin, Loader2 } from "lucide-react";
 
 export default function SearchUsers({ onViewTrips }) {
   const [query, setQuery] = useState("");
@@ -116,72 +120,95 @@ export default function SearchUsers({ onViewTrips }) {
 
   /* ---------------- UI ---------------- */
   return (
-    <div style={{ maxWidth: 500, margin: "2rem auto" }}>
-      <h2>🔍 Find People</h2>
+    <div className="max-w-2xl mx-auto">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Search className="h-5 w-5" />
+            Find People
+          </CardTitle>
+        </CardHeader>
 
-      <form onSubmit={handleSearch}>
-        <input
-          type="text"
-          placeholder="Search by username"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          style={{ width: "100%", padding: "0.5rem" }}
-        />
-      </form>
+        <CardContent className="space-y-4">
+          <form onSubmit={handleSearch} className="flex gap-2">
+            <Input
+              type="text"
+              placeholder="Search by username..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="flex-1"
+            />
+            <Button type="submit" disabled={loading}>
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+              Search
+            </Button>
+          </form>
 
-      {loading && <p>Searching…</p>}
-      {error && <p style={{ color: "red" }}>{error}</p>}
+          {error && (
+            <div className="text-sm text-destructive">{error}</div>
+          )}
 
-      <ul style={{ marginTop: "1rem" }}>
-        {results.map((user) => (
-          <li
-            key={user.id}
-            style={{
-              marginBottom: "1rem",
-              paddingBottom: "0.5rem",
-              borderBottom: "1px solid #333",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-              }}
-            >
-              <span>@{user.username}</span>
+          <div className="space-y-2">
+            {results.map((user) => (
+              <Card key={user.id}>
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white font-bold">
+                        {user.username.charAt(0).toUpperCase()}
+                      </div>
+                      <div>
+                        <div className="font-medium">@{user.username}</div>
+                        {user.relation === "self" && (
+                          <div className="text-xs text-muted-foreground">You</div>
+                        )}
+                        {user.relation === "following" && (
+                          <div className="text-xs text-green-600 flex items-center gap-1">
+                            <Check className="h-3 w-3" />
+                            Following
+                          </div>
+                        )}
+                        {user.relation === "pending" && (
+                          <div className="text-xs text-muted-foreground">Request sent</div>
+                        )}
+                      </div>
+                    </div>
 
-              {user.relation === "self" && <span>👤 You</span>}
+                    <div className="flex gap-2">
+                      {user.relation === "none" && (
+                        <Button
+                          size="sm"
+                          onClick={() => sendFollowRequest(user.id)}
+                        >
+                          <UserPlus className="h-4 w-4" />
+                          Follow
+                        </Button>
+                      )}
 
-              {user.relation === "none" && (
-                <button onClick={() => sendFollowRequest(user.id)}>
-                  Follow
-                </button>
-              )}
+                      {user.relation !== "self" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => onViewTrips(user.id)}
+                        >
+                          <MapPin className="h-4 w-4" />
+                          View Map
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
 
-              {user.relation === "pending" && (
-                <span style={{ opacity: 0.7 }}>Requested</span>
-              )}
-
-              {user.relation === "following" && (
-                <span style={{ color: "lightgreen" }}>✔ Following</span>
-              )}
+          {results.length === 0 && !loading && query && (
+            <div className="text-center py-8 text-muted-foreground">
+              No users found
             </div>
-
-            {user.relation !== "self" && (
-              <div style={{ marginTop: "0.5rem" }}>
-                <button onClick={() => onViewTrips(user.id)}>
-                  🌍 View on Map
-                </button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-
-      {results.length === 0 && !loading && (
-        <p style={{ opacity: 0.7 }}>No users found</p>
-      )}
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../supabaseClient";
+import { Card, CardContent } from "./ui/card";
+import { Globe, MapPin, Route } from "lucide-react";
 
 // Haversine formula
 function haversine(lat1, lon1, lat2, lon2) {
@@ -12,8 +14,8 @@ function haversine(lat1, lon1, lat2, lon2) {
   const a =
     Math.sin(dLat / 2) ** 2 +
     Math.cos(toRad(lat1)) *
-      Math.cos(toRad(lat2)) *
-      Math.sin(dLon / 2) ** 2;
+    Math.cos(toRad(lat2)) *
+    Math.sin(dLon / 2) ** 2;
 
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
@@ -69,21 +71,57 @@ export default function StatsPanel({ profileId }) {
   );
 
   return (
-    <div className="stats-panel">
-      <div className="stat">
-        <span className="stat-value">{countries.size}</span>
-        <span className="stat-label">Countries</span>
-      </div>
+    <div className="w-full px-4">
+      <div className="max-w-6xl mx-auto">
+        <Card className="shadow-xl overflow-hidden">
+          <CardContent className="p-4 sm:p-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+              <div className="flex items-center gap-3 sm:gap-4">
+                <div className="p-2 sm:p-3 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-full flex-shrink-0">
+                  <Globe className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-2xl sm:text-3xl font-bold text-foreground">
+                    {countries.size}
+                  </div>
+                  <div className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap">
+                    Countries Visited
+                  </div>
+                </div>
+              </div>
 
-      <div className="stat">
-        <span className="stat-value">{visits.length}</span>
-        <span className="stat-label">Places</span>
-      </div>
+              <div className="flex items-center gap-3 sm:gap-4">
+                <div className="p-2 sm:p-3 bg-gradient-to-br from-emerald-500 to-teal-500 rounded-full flex-shrink-0">
+                  <MapPin className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-2xl sm:text-3xl font-bold text-foreground">
+                    {visits.length}
+                  </div>
+                  <div className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap">
+                    Places Explored
+                  </div>
+                </div>
+              </div>
 
-      <div className="stat">
-        <span className="stat-value">{distance} km</span>
-        <span className="stat-label">Traveled</span>
+              <div className="flex items-center gap-3 sm:gap-4">
+                <div className="p-2 sm:p-3 bg-gradient-to-br from-orange-500 to-amber-500 rounded-full flex-shrink-0">
+                  <Route className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-2xl sm:text-3xl font-bold text-foreground">
+                    {distance.toLocaleString()} km
+                  </div>
+                  <div className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap">
+                    Distance Traveled
+                  </div>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );
 }
+

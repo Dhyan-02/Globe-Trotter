@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../supabaseClient";
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+import { Button } from "./ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
+import { Users, UserMinus, Star, Loader2 } from "lucide-react";
 
 export default function FollowersList() {
   const [followers, setFollowers] = useState([]);
@@ -57,20 +61,20 @@ export default function FollowersList() {
   }
 
   async function fetchFollowing(profileId) {
-  const { data } = await supabase
-    .from("followers")
-    .select(`
+    const { data } = await supabase
+      .from("followers")
+      .select(`
       id,
       is_close_friend,
       profiles!followers_following_profile_id_fkey (
         username
       )
     `)
-    .eq("follower_profile_id", profileId)
-    .eq("status", "accepted");
+      .eq("follower_profile_id", profileId)
+      .eq("status", "accepted");
 
-  setFollowing(data || []);
-}
+    setFollowing(data || []);
+  }
 
 
   async function removeFollower(id) {
@@ -83,78 +87,122 @@ export default function FollowersList() {
     init();
   }
 
-  if (loading) return <p>Loading followers…</p>;
-
-  return (
-    <div style={{ maxWidth: 600, margin: "2rem auto" }}>
-      <h2>👥 Connections</h2>
-
-      {/* Followers */}
-      <h3 style={{ marginTop: "1.5rem" }}>👤 Followers</h3>
-
-      {followers.length === 0 && (
-        <p style={{ opacity: 0.7 }}>No followers yet</p>
-      )}
-
-      <ul>
-        {followers.map((f) => (
-          <li
-            key={f.id}
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              marginBottom: "0.75rem",
-            }}
-          >
-            <span>@{f.profiles.username}</span>
-            <button
-  onClick={async () => {
+  async function toggleCloseFriend(id, currentStatus) {
     await supabase
       .from("followers")
-      .update({ is_close_friend: !f.is_close_friend })
-      .eq("id", f.id);
-
+      .update({ is_close_friend: !currentStatus })
+      .eq("id", id);
     init();
-  }}
-  style={{ marginRight: "0.5rem" }}
->
-  {f.is_close_friend ? "⭐ Close Friend" : "☆ Make Close Friend"}
-</button>
+  }
 
-<button onClick={() => removeFollower(f.id)}>
-  Remove
-</button>
+  if (loading) return (
+    <div className="flex justify-center py-12">
+      <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+    </div>
+  );
 
-          </li>
-        ))}
-      </ul>
+  return (
+    <div className="max-w-2xl mx-auto">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Users className="h-5 w-5" />
+            Connections
+          </CardTitle>
+        </CardHeader>
 
-      <hr style={{ margin: "2rem 0" }} />
+        <CardContent>
+          <Tabs defaultValue="followers">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="followers">
+                Followers ({followers.length})
+              </TabsTrigger>
+              <TabsTrigger value="following">
+                Following ({following.length})
+              </TabsTrigger>
+            </TabsList>
 
-      {/* Following */}
-      <h3>➡️ Following</h3>
+            <TabsContent value="followers" className="space-y-3 mt-4">
+              {followers.length === 0 && (
+                <div className="text-center py-8 text-muted-foreground">
+                  No followers yet
+                </div>
+              )}
 
-      {following.length === 0 && (
-        <p style={{ opacity: 0.7 }}>You are not following anyone</p>
-      )}
+              {followers.map((f) => (
+                <Card key={f.id}>
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center text-white font-bold">
+                          {f.profiles.username.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <div className="font-medium">@{f.profiles.username}</div>
+                          {f.is_close_friend && (
+                            <div className="text-xs text-amber-600 flex items-center gap-1">
+                              <Star className="h-3 w-3 fill-current" />
+                              Close Friend
+                            </div>
+                          )}
+                        </div>
+                      </div>
 
-      <ul>
-        {following.map((f) => (
-          <li
-            key={f.id}
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              marginBottom: "0.75rem",
-            }}
-          >
-            <span>@{f.profiles.username}</span>
-            <button onClick={() => unfollow(f.id)}>
-              Unfollow
-            </button>
-          </li>
-        ))}
-      </ul>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant={f.is_close_friend ? "default" : "outline"}
+                          onClick={() => toggleCloseFriend(f.id, f.is_close_friend)}
+                        >
+                          <Star className={`h-4 w-4 ${f.is_close_friend ? 'fill-current' : ''}`} />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => removeFollower(f.id)}
+                        >
+                          <UserMinus className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </TabsContent>
+
+            <TabsContent value="following" className="space-y-3 mt-4">
+              {following.length === 0 && (
+                <div className="text-center py-8 text-muted-foreground">
+                  You are not following anyone
+                </div>
+              )}
+
+              {following.map((f) => (
+                <Card key={f.id}>
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white font-bold">
+                          {f.profiles.username.charAt(0).toUpperCase()}
+                        </div>
+                        <div className="font-medium">@{f.profiles.username}</div>
+                      </div>
+
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => unfollow(f.id)}
+                      >
+                        Unfollow
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
     </div>
   );
 }

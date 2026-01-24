@@ -1,118 +1,103 @@
 import { useState } from "react";
 import { supabase } from "../supabaseClient";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
+import { Input } from "../components/ui/input";
+import { Button } from "../components/ui/button";
+import { UserCircle, Loader2 } from "lucide-react";
 
 export default function CreateProfile({ onProfileCreated }) {
-  const [name, setName] = useState("");
   const [username, setUsername] = useState("");
-  const [checking, setChecking] = useState(false);
-  const [error, setError] = useState("");
-
-  async function checkUsernameAvailability(name) {
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("id")
-      .eq("username", name)
-      .maybeSingle();
-
-    if (error) return false;
-    return !data;
-  }
+  const [name, setName] = useState("");
+  const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e) {
     e.preventDefault();
-    setError("");
+    setLoading(true);
 
-    if (!name.trim()) {
-      setError("Name is required");
-      return;
-    }
-
-    if (!username) {
-      setError("Username is required");
-      return;
-    }
-
-    if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
-      setError("Username must be 3–20 characters (letters, numbers, _)");
-      return;
-    }
-
-    setChecking(true);
-
-    // Check username availability
-    const available = await checkUsernameAvailability(username);
-    if (!available) {
-      setError("Username already taken");
-      setChecking(false);
-      return;
-    }
-
-    // Get authenticated user
     const {
       data: { user },
-      error: authError,
     } = await supabase.auth.getUser();
 
-    if (!user || authError) {
-      setError("Authentication error. Please refresh.");
-      setChecking(false);
+    if (!user) {
+      alert("No user found");
+      setLoading(false);
       return;
     }
 
-    // Insert profile
-    const { error: insertError } = await supabase
-      .from("profiles")
-      .insert({
-        user_id: user.id,
-        username: username.toLowerCase(),
-        name: name.trim(),
-      });
+    const { error } = await supabase.from("profiles").insert({
+      user_id: user.id,
+      username,
+      name: name,
+    });
 
-    setChecking(false);
+    setLoading(false);
 
-    if (insertError) {
-      console.error(insertError);
-
-      if (insertError.code === "23505") {
-        setError("Username already taken");
-      } else {
-        setError(insertError.message);
-      }
-      return;
+    if (error) {
+      alert(error.message);
+    } else {
+      onProfileCreated();
     }
-
-    onProfileCreated();
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      style={{ maxWidth: 400, margin: "3rem auto" }}
-    >
-      <h2>Create your profile</h2>
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 p-4">
+      <Card className="w-full max-w-md shadow-xl">
+        <CardHeader className="space-y-4 text-center">
+          <div className="flex justify-center">
+            <div className="p-3 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-full">
+              <UserCircle className="h-8 w-8 text-white" />
+            </div>
+          </div>
+          <CardTitle className="text-2xl font-bold">
+            Create Your Profile
+          </CardTitle>
+          <CardDescription className="text-base">
+            Set up your traveler profile to start your journey
+          </CardDescription>
+        </CardHeader>
 
-      <input
-        type="text"
-        placeholder="Your name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        required
-      />
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-foreground">
+                Username
+              </label>
+              <Input
+                type="text"
+                placeholder="Choose a unique username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                required
+                className="h-11"
+              />
+            </div>
 
-      <input
-        type="text"
-        placeholder="Choose a username"
-        value={username}
-        onChange={(e) => setUsername(e.target.value.toLowerCase())}
-        required
-        style={{ marginTop: "1rem" }}
-      />
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-foreground">
+                Name
+              </label>
+              <Input
+                type="text"
+                placeholder="Your full name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                className="h-11"
+              />
+            </div>
 
-      {error && <p style={{ color: "red" }}>{error}</p>}
-
-      <button type="submit" disabled={checking} style={{ marginTop: "1rem" }}>
-        {checking ? "Creating..." : "Create Profile"}
-      </button>
-    </form>
+            <Button
+              type="submit"
+              disabled={loading}
+              className="w-full"
+              size="lg"
+            >
+              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+              Create Profile
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

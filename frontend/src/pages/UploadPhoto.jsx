@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { supabase } from "../supabaseClient";
+import { Button } from "../components/ui/button";
+import { Upload, Loader2 } from "lucide-react";
 
-export default function UploadPhoto({ visitId }) {
+export default function UploadPhoto({ visitId, onUploadComplete }) {
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
 
@@ -39,20 +41,32 @@ export default function UploadPhoto({ visitId }) {
     } else {
       alert("Photo uploaded!");
       setFile(null);
+      if (onUploadComplete) onUploadComplete();
     }
   }
 
   return (
-    <form onSubmit={handleUpload} style={{ marginTop: "1rem" }}>
+    <form onSubmit={handleUpload} className="flex gap-2 items-center mt-3">
       <input
         type="file"
         accept="image/*"
         onChange={(e) => setFile(e.target.files[0])}
+        className="text-sm file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground hover:file:bg-primary/90"
       />
 
-      <button type="submit" disabled={uploading}>
-        {uploading ? "Uploading..." : "Upload Photo"}
-      </button>
+      <Button type="submit" disabled={uploading} size="sm">
+        {uploading ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Uploading...
+          </>
+        ) : (
+          <>
+            <Upload className="h-4 w-4" />
+            Upload
+          </>
+        )}
+      </Button>
     </form>
   );
 }

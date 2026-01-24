@@ -89,62 +89,64 @@ export default function MapView({ profileId }) {
   const isReady = countries.length > 0;
 
   return (
-    <MapContainer
-      center={[20, 0]}
-      zoom={2}
-      minZoom={2}
-      maxBounds={WORLD_BOUNDS}
-      maxBoundsViscosity={1.0}
-      style={{ height: "90vh", width: "60vw" }}
-    >
-      <TileLayer
-        attribution="© OpenStreetMap contributors"
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        noWrap
-      />
+    <div className="w-full h-full">
+      <MapContainer
+        center={[20, 0]}
+        zoom={2}
+        minZoom={2}
+        maxBounds={WORLD_BOUNDS}
+        maxBoundsViscosity={1.0}
+        style={{ height: "100%", width: "100%" }}
+      >
+        <TileLayer
+          attribution="© OpenStreetMap contributors"
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          noWrap
+        />
 
-      {/* 🌫️ Fog */}
-      {isReady &&
-        countries.map((country, index) => {
-          const iso2 = country.properties["ISO3166-1-Alpha-2"]?.toUpperCase();
-          const iso3 = country.properties["ISO3166-1-Alpha-3"]?.toUpperCase();
-          const name = country.properties.name?.toUpperCase();
+        {/* 🌫️ Fog */}
+        {isReady &&
+          countries.map((country, index) => {
+            const iso2 = country.properties["ISO3166-1-Alpha-2"]?.toUpperCase();
+            const iso3 = country.properties["ISO3166-1-Alpha-3"]?.toUpperCase();
+            const name = country.properties.name?.toUpperCase();
 
-          const isVisited =
-            (iso2 && visitedCountries.has(iso2)) ||
-            (iso3 && visitedCountries.has(iso3)) ||
-            (name && visitedCountries.has(name));
+            const isVisited =
+              (iso2 && visitedCountries.has(iso2)) ||
+              (iso3 && visitedCountries.has(iso3)) ||
+              (name && visitedCountries.has(name));
 
-          if (isVisited) return null;
+            if (isVisited) return null;
 
-          return (
-            <Fragment key={index}>
-              <GeoJSON
-                data={country}
-                style={{
-                  fillColor: "#000",
-                  fillOpacity: 0.8,
-                  stroke: false,
-                }}
-              />
-            </Fragment>
-          );
-        })}
+            return (
+              <Fragment key={index}>
+                <GeoJSON
+                  data={country}
+                  style={{
+                    fillColor: "#000",
+                    fillOpacity: 0.8,
+                    stroke: false,
+                  }}
+                />
+              </Fragment>
+            );
+          })}
 
-      {/* 📍 Markers */}
-      {visits.map((visit) => (
-        <Marker
-          key={visit.id}
-          position={[visit.latitude, visit.longitude]}
-        >
-          <Popup>
-            <strong>{visit.place_name}</strong>
-            <br />
-            <small>{visit.visit_date}</small>
-            <VisitPhotos visitId={visit.id} />
-          </Popup>
-        </Marker>
-      ))}
-    </MapContainer>
+        {/* 📍 Markers */}
+        {visits.map((visit) => (
+          <Marker
+            key={visit.id}
+            position={[visit.latitude, visit.longitude]}
+          >
+            <Popup>
+              <strong>{visit.place_name}</strong>
+              <br />
+              <small>{visit.visit_date}</small>
+              <VisitPhotos visitId={visit.id} />
+            </Popup>
+          </Marker>
+        ))}
+      </MapContainer>
+    </div>
   );
 }

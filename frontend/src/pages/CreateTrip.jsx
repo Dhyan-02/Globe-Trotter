@@ -1,6 +1,17 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../supabaseClient";
 import jsQR from "jsqr";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "../components/ui/card";
+import { Input } from "../components/ui/input";
+import { Textarea } from "../components/ui/textarea";
+import { Button } from "../components/ui/button";
+import { Plane, Link2, QrCode, Loader2 } from "lucide-react";
 
 export default function CreateTrip({ onTripCreated }) {
   const [profileId, setProfileId] = useState(null);
@@ -15,7 +26,6 @@ export default function CreateTrip({ onTripCreated }) {
   // Copy via link state
   const [inviteLink, setInviteLink] = useState("");
   const [busy, setBusy] = useState(false);
-
   const [loading, setLoading] = useState(true);
 
   /* ---------------- FETCH MY PROFILE ---------------- */
@@ -69,14 +79,24 @@ export default function CreateTrip({ onTripCreated }) {
   /* ---------------- COPY TRIP VIA LINK ---------------- */
 
   async function addTripViaLink(linkOverride) {
-  const linkToUse = linkOverride || inviteLink;
+    // ✅ SAFETY: ignore React events / objects
+    const linkToUse =
+      typeof linkOverride === "string" ? linkOverride : inviteLink;
 
-  if (!linkToUse) {
-    alert("Paste a valid invite link.");
-    return;
-  }
+    if (!linkToUse) {
+      alert("Paste a valid invite link.");
+      return;
+    }
 
-  const token = linkToUse.split("/invite/")[1];
+    const linkString = linkToUse.trim();
+
+    let token;
+    if (linkString.includes("/invite/")) {
+      token = linkString.split("/invite/")[1];
+    } else {
+      token = linkString;
+    }
+
     if (!token) {
       alert("Invalid invite link.");
       return;
@@ -89,6 +109,7 @@ export default function CreateTrip({ onTripCreated }) {
       .from("trip_invites")
       .select("trip_id")
       .eq("token", token)
+      .gt("expires_at", new Date().toISOString())
       .single();
 
     if (inviteError || !invite) {
@@ -97,13 +118,10 @@ export default function CreateTrip({ onTripCreated }) {
       return;
     }
 
-    // 2. COPY the trip (new trip + visits)
-    const { data: newTripId, error: copyError } = await supabase.rpc(
-      "copy_trip",
-      {
-        source_trip_id: invite.trip_id,
-      }
-    );
+    // 2. Copy trip
+    const { error: copyError } = await supabase.rpc("copy_trip", {
+      source_trip_id: invite.trip_id,
+    });
 
     setBusy(false);
 
@@ -117,144 +135,164 @@ export default function CreateTrip({ onTripCreated }) {
     onTripCreated();
   }
 
+  /* ---------------- QR UPLOAD ---------------- */
+
   async function handleQrUpload(file) {
-  if (!file) return;
+    if (!file) return;
 
-  const reader = new FileReader();
+    const reader = new FileReader();
 
-  reader.onload = async () => {
-    const img = new Image();
-    img.src = reader.result;
+    reader.onload = async () => {
+      const img = new Image();
+      img.src = reader.result;
 
-    img.onload = async () => {
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("2d");
+      img.onload = async () => {
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
 
-      canvas.width = img.width;
-      canvas.height = img.height;
-      ctx.drawImage(img, 0, 0);
+        canvas.width = img.width;
+        canvas.height = img.height;
+        ctx.drawImage(img, 0, 0);
 
-      const imageData = ctx.getImageData(
-        0,
-        0,
-        canvas.width,
-        canvas.height
-      );
+        const imageData = ctx.getImageData(
+          0,
+          0,
+          canvas.width,
+          canvas.height
+        );
 
-      const code = jsQR(
-        imageData.data,
-        imageData.width,
-        imageData.height
-      );
+        const code = jsQR(
+          imageData.data,
+          imageData.width,
+          imageData.height
+        );
 
-      if (!code?.data) {
-        alert("Could not read QR code.");
-        return;
-      }
+        if (!code?.data) {
+          alert("Could not read QR code.");
+          return;
+        }
 
-      // QR contains the invite link
-      setInviteLink(code.data);
-
-      // auto-add (same behavior as paste + click)
-      await addTripViaLink(code.data);
+        setInviteLink(code.data);
+        await addTripViaLink(code.data);
+      };
     };
-  };
 
-  reader.readAsDataURL(file);
-}
-
+    reader.readAsDataURL(file);
+  }
 
   /* ---------------- UI ---------------- */
 
-  if (loading) return <p style={{ padding: "2rem" }}>Loading...</p>;
+  if (loading)
+    return (
+      <div className="flex justify-center py-12">
+        <div className="text-lg text-muted-foreground">Loading...</div>
+      </div>
+    );
 
   return (
-    <div style={{ maxWidth: 500, margin: "3rem auto" }}>
-      <h2>Create Trip</h2>
-      <p>A trip represents a journey with multiple places.</p>
+    <div className="max-w-2xl mx-auto space-y-8">
+      {/* CREATE NEW TRIP */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-lg">
+              <Plane className="h-6 w-6 text-white" />
+            </div>
+            <div>
+              <CardTitle>Create New Trip</CardTitle>
+              <CardDescription>
+                A trip represents a journey with multiple places
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
 
-      {/* ========== CREATE NEW TRIP ========== */}
-      <form onSubmit={handleSubmit}>
-        <input
-          type="text"
-          placeholder="Trip title (e.g. Europe Trip 2018)"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          required
-        />
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Trip Title</label>
+              <Input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+              />
+            </div>
 
-        <textarea
-          placeholder="Description (optional)"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-        />
+            <div className="space-y-2">
+              <label className="text-sm font-medium">
+                Description (Optional)
+              </label>
+              <Textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={3}
+              />
+            </div>
 
-        <label>Start date</label>
-        <input
-          type="date"
-          value={startDate}
-          onChange={(e) => setStartDate(e.target.value)}
-        />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+              />
+              <Input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
+            </div>
 
-        <label>End date</label>
-        <input
-          type="date"
-          value={endDate}
-          onChange={(e) => setEndDate(e.target.value)}
-        />
+            <select
+              value={visibility}
+              onChange={(e) => setVisibility(e.target.value)}
+              className="w-full px-3 py-2 border rounded-md"
+            >
+              <option value="private">Private</option>
+              <option value="followers">Followers</option>
+              <option value="close_friends">Close Friends</option>
+              <option value="public">Public</option>
+            </select>
 
-        <label>Who can see this trip?</label>
-        <select
-          value={visibility}
-          onChange={(e) => setVisibility(e.target.value)}
-        >
-          <option value="private">Private</option>
-          <option value="followers">Followers</option>
-          <option value="close_friends">Close Friends</option>
-          <option value="public">Public</option>
-        </select>
+            <Button type="submit" disabled={busy} className="w-full">
+              {busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+              Create Trip
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
 
-        <button type="submit" disabled={busy}>
-          {busy ? "Creating..." : "Create Trip"}
-        </button>
-      </form>
+      {/* COPY VIA LINK */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Copy Trip via Share Link</CardTitle>
+          <CardDescription>
+            Paste a link shared by a travel companion
+          </CardDescription>
+        </CardHeader>
 
-      {/* ========== DIVIDER ========== */}
-      <hr style={{ margin: "2.5rem 0" }} />
+        <CardContent className="space-y-4">
+          <Input
+            placeholder="Paste invite link here"
+            value={inviteLink}
+            onChange={(e) => setInviteLink(e.target.value)}
+          />
 
-      {/* ========== COPY VIA LINK ========== */}
-      <h3>Copy Trip via Share Link</h3>
-      <p style={{ fontSize: "0.9rem", opacity: 0.8 }}>
-        Paste a link shared by a travel companion to create your own copy of
-        their trip.
-      </p>
+          <Button
+            onClick={() => addTripViaLink()}
+            disabled={busy}
+            className="w-full"
+          >
+            {busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+            Copy Trip
+          </Button>
 
-      <input
-        type="text"
-        placeholder="Paste invite link here"
-        value={inviteLink}
-        onChange={(e) => setInviteLink(e.target.value)}
-      />
-
-      <button onClick={addTripViaLink} disabled={busy}>
-        {busy ? "Copying..." : "📋 Copy Trip"}
-      </button>
-
-      {/* ========== ADD VIA QR ========== */}
-<div style={{ marginTop: "1.5rem" }}>
-  <h4>Or upload QR code</h4>
-
-  <input
-    type="file"
-    accept="image/*"
-    onChange={(e) => handleQrUpload(e.target.files[0])}
-  />
-
-  <p style={{ fontSize: "0.8rem", opacity: 0.7 }}>
-    Upload the QR code image shared by your travel companion.
-  </p>
-</div>
-
+          <Input
+            type="file"
+            accept="image/*"
+            onChange={(e) => handleQrUpload(e.target.files[0])}
+          />
+        </CardContent>
+      </Card>
     </div>
   );
 }

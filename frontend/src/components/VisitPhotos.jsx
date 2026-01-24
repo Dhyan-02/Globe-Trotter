@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../supabaseClient";
+import { Loader2 } from "lucide-react";
 
 export default function VisitPhotos({ visitId }) {
   const [photos, setPhotos] = useState([]);
@@ -57,22 +58,23 @@ export default function VisitPhotos({ visitId }) {
     fetchPhotos();
   }, [visitId]);
 
-  if (loading) return <p>Loading photos...</p>;
+  if (loading) return (
+    <div className="flex items-center gap-2 text-sm text-muted-foreground mt-2">
+      <Loader2 className="h-4 w-4 animate-spin" />
+      Loading photos...
+    </div>
+  );
+
   if (photos.length === 0) return null;
 
   return (
-    <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+    <div className="flex gap-2 flex-wrap mt-3">
       {photos.map((url, idx) => (
         <img
           key={idx}
           src={url}
           alt="Trip memory"
-          style={{
-            width: 120,
-            height: 120,
-            objectFit: "cover",
-            borderRadius: 8,
-          }}
+          className="w-28 h-28 object-cover rounded-lg border-2 border-white shadow-md hover:scale-105 transition-transform"
         />
       ))}
     </div>
